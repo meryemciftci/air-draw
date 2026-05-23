@@ -12,7 +12,6 @@ def main():
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
-    # Gerçek çözünürlüğü al
     width  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
@@ -27,10 +26,6 @@ def main():
     # ── FPS ──────────────────────────────────────────────
     prev_time = time.time()
 
-    # ── Toolbar tıklama gecikmesi (yanlış tıklamayı önler) ──
-    last_click_time = 0
-    click_cooldown  = 0.8  # saniye
-
     print("Uygulama başladı! Çıkmak için 'q' tuşuna bas.")
 
     while True:
@@ -39,7 +34,7 @@ def main():
             print("Kamera okunamadı!")
             break
 
-        # Aynalı görüntü (daha doğal kullanım)
+        # Aynalı görüntü
         frame = cv2.flip(frame, 1)
 
         # ── El Takibi ────────────────────────────────────
@@ -52,25 +47,30 @@ def main():
 
         # ── Toolbar & Canvas Etkileşimi ───────────────────
         if tip_coords:
-            current_time = time.time()
-            in_toolbar   = toolbar.is_in_toolbar(tip_coords)
+            in_toolbar = toolbar.is_in_toolbar(tip_coords)
 
             if in_toolbar:
-                # Cooldown geçtiyse butona tıkla
-                if current_time - last_click_time > click_cooldown:
-                    clicked = toolbar.check_click(tip_coords, canvas)
-                    if clicked:
-                        last_click_time = current_time
+                toolbar.update_hover(tip_coords, canvas)
             else:
-                # Toolbar dışı → çizim yap
-                if is_drawing:
-                    canvas.draw(tip_coords, True)
-                else:
-                    canvas.draw(tip_coords, False)
-                    canvas.finalize_shape()
+                toolbar.update_hover(None, canvas)
 
+                if canvas.mode == "move":
+                    if is_drawing:
+                        if not canvas.is_dragging:
+                            canvas.start_drag(tip_coords)
+                        else:
+                            canvas.update_drag(tip_coords)
+                    else:
+                        canvas.end_drag()
+                else:
+                    if is_drawing:
+                        canvas.draw(tip_coords, True)
+                    else:
+                        canvas.draw(tip_coords, False)
+                        canvas.finalize_shape()
         else:
-            # El görünmüyor → çizimi durdur
+            # El görünmüyor
+            toolbar.update_hover(None, canvas)
             canvas.draw((0, 0), False)
 
         # ── Katmanları Birleştir ──────────────────────────
